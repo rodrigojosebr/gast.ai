@@ -73,15 +73,17 @@ O objetivo é criar um sistema real de sessão e login.
     - Atualizar APIs para extraírem o `userId` exclusivamente da sessão segura.
 
 ## 📊 7. Dashboard e Gestão de Gastos (CRUD)
-O objetivo é permitir a visualização e exclusão de gastos (features inviáveis no KV).
+O objetivo é permitir a visualização, edição e exclusão de gastos, além da filtragem inteligente por período.
 
-- [ ] **7.1 Endpoint de Listagem e Deleção**
-    - Criar `GET /api/gasto` (listar com filtros usando `ExpenseRepository`).
-    - Criar `DELETE /api/gasto/[id]` (deletar gasto próprio).
-- [ ] **7.2 Interface do Dashboard**
-    - Criar a página `/dashboard` ou `/gastos`.
-    - Implementar visualização em tabela ou lista moderna.
-    - Adicionar botão "Excluir" chamando a API de deleção com confirmação de segurança.
+- [x] **7.1 Endpoint de Listagem e Deleção**
+- [x] **7.2 Interface do Dashboard**
+- [ ] **7.3 Filtro de Período na Listagem**
+    - Adicionar seletor de meses na UI do Dashboard (ex: Mês Atual, Mês Anterior).
+    - Atualizar o endpoint `GET /api/gasto` para aceitar `from` e `to` (query params), garantindo que a API só retorne os gastos do período selecionado e calcule o Total apenas daquele mês.
+- [ ] **7.4 Edição de Gastos**
+    - Criar interface de edição (Modal/Expandir card) listando Descrição, Valor, Data e Forma de Pagamento em inputs padrão.
+    - Criar endpoint `PUT /api/gasto/[id]` utilizando o `expenseSchema` do Zod para garantir validação.
+    - Atualizar o `ExpenseRepository` com o método `update`.
 
 ## 🤖 8. Inteligência Artificial (Gemini AI)
 O objetivo é substituir a lógica frágil de Regex por um LLM capaz de interpretar contexto, gírias e valores complexos falados pelo usuário.
@@ -115,12 +117,11 @@ O objetivo é substituir a lógica frágil de Regex por um LLM capaz de interpre
 ## 📱 9. Progressive Web App (PWA) e Mobile-First
 O objetivo é tornar o app instalável na tela inicial do celular (parecendo um app nativo) e preparar o terreno para publicação nas App Stores.
 
-- [ ] **9.1 Configuração PWA no Next.js**
-    - Instalar biblioteca (ex: `@ducanh2912/next-pwa` ou next-pwa).
-    - Criar o `manifest.json` com nome, cores e ícones do app.
-- [ ] **9.2 Service Workers e Ícones**
-    - Gerar os ícones (`maskable`, `apple-touch-icon`).
-    - Configurar o Service Worker para cache básico do shell da aplicação.
-- [ ] **9.3 Ajustes de UX para Mobile**
+- [x] **9.1 Configuração PWA no Next.js**
+- [x] **9.2 Service Workers e Ícones**
+- [x] **9.3 Instalação Cross-Platform (Prompt Inteligente)**
+    - Implementação do evento `beforeinstallprompt` para Android/Desktop.
+    - Modal de instrução personalizado para usuários de iOS (Safari).
+- [ ] **9.4 Ajustes de UX para Mobile**
     - Impedir o "pull-to-refresh" indesejado na tela de voz.
     - Garantir que a UI fique perfeita na "safe area" de iPhones (sem sobrepor a notch ou barra inferior).
