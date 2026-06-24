@@ -5,8 +5,9 @@ import { ExpenseRepository } from "@/repositories/expenseRepository";
 import { createExpenseSchema } from "@/schemas/expenseSchema";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
+import globalLimiter from "@/lib/rateLimiter";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     const session = await getServerSession(authOptions);
     
@@ -15,7 +16,27 @@ export async function GET() {
     }
 
     const userId = (session.user as any).id as string;
-    const expenses = await ExpenseRepository.findByUserId(userId);
+    
+    // Pega os parâmetros da URL para filtrar por período (ex: ?from=2024-01&to=2024-01)
+    const { searchParams } = new URL(req.url);
+    const fromMonth = searchParams.get('from');
+    const toMonth = searchParams.get('to');
+
+    let startDate, endDate;
+
+    if (fromMonth && toMonth) {
+      // fromMonth / toMonth geralmente vêm como "YYYY-MM"
+      startDate = new Date(`${fromMonth}-01T00:00:00.000Z`);
+      
+      // Para o endDate, pegamos o último dia do mês indicado
+      const [yearStr, monthStr] = toMonth.split('-');
+      const year = parseInt(yearStr, 10);
+      const month = parseInt(monthStr, 10);
+      // O dia 0 do mês seguinte é o último dia do mês atual
+      endDate = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
+    }
+
+    const expenses = await ExpenseRepository.findByUserId(userId, startDate, endDate);
 
     return NextResponse.json(expenses);
   } catch (e: any) {
@@ -34,6 +55,17 @@ export async function POST(req: Request) {
 
     const userId = (session.user as any).id as string;
     const userName = session.user.name || "Usuário";
+
+    // Proteção contra Denial of Wallet: limite de 10 requisições por minuto por usuário
+    const rateLimitKey = `gasto:post:${userId}`;
+    const limitResult = globalLimiter.isAllowed(rateLimitKey, 10, 60 * 1000);
+    if (!limitResult.allowed) {
+      const waitSeconds = Math.ceil((limitResult.resetTime - Date.now()) / 1000);
+      return NextResponse.json(
+        { error: `Limite de áudios/mensagens excedido. Aguarde ${waitSeconds} segundos para usar a IA novamente.` },
+        { status: 429 }
+      );
+    }
 
     const timeZone = req.headers.get("x-timezone") || 'America/Sao_Paulo';
     const body = await req.json().catch(() => ({}));
@@ -63,16 +95,13 @@ export async function POST(req: Request) {
     // 3. Salva no banco PostgreSQL usando Arquitetura Limpa
     const savedExpense = await ExpenseRepository.create(validationResult.data);
 
-    // 4. Cálculo do Total Mensal (Buscando direto do Postgres)
-    const allUserExpenses = await ExpenseRepository.findByUserId(userId);
-
-    // Pega o YYYY-MM do mês atual (UTC)
-    const currentMonth = new Date().toISOString().slice(0, 7);
-
-    const monthlyTotalCents = allUserExpenses
-      // Filtra apenas os que pertencem ao mês corrente
-      .filter(exp => exp.date.toISOString().startsWith(currentMonth))
-      .reduce((acc, exp) => acc + exp.amountCents, 0);
+    // 4. Cálculo do Total Mensal Otimizado (Busca apenas o mês atual do banco)
+    const now = new Date();
+    const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0));
+    const endOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999));
+    
+    const monthlyExpenses = await ExpenseRepository.findByUserId(userId, startOfMonth, endOfMonth);
+    const monthlyTotalCents = monthlyExpenses.reduce((acc, exp) => acc + exp.amountCents, 0);
 
     // 5. Devolve para o front-end (adaptando para a interface que ele já espera)
     const event = {

@@ -19,11 +19,43 @@ export const ExpenseRepository = {
     });
   },
 
-  // Busca todos os gastos de um usuário específico
-  async findByUserId(userId: string) {
+  // Busca todos os gastos de um usuário específico, com opção de filtro por data
+  async findByUserId(userId: string, startDate?: Date, endDate?: Date) {
+    const whereClause: any = { userId };
+    
+    if (startDate || endDate) {
+      whereClause.date = {};
+      if (startDate) whereClause.date.gte = startDate;
+      if (endDate) whereClause.date.lte = endDate;
+    }
+
     return await prisma.expense.findMany({
-      where: { userId },
+      where: whereClause,
       orderBy: { date: 'desc' }
+    });
+  },
+
+  // Atualiza um gasto garantindo que pertença ao usuário
+  async updateUserExpense(id: string, userId: string, data: Partial<CreateExpenseInput>) {
+    const expense = await prisma.expense.findUnique({
+      where: { id }
+    });
+
+    if (!expense || expense.userId !== userId) {
+      return null;
+    }
+
+    const updateData: any = { ...data };
+    if (data.date) {
+      updateData.date = new Date(data.date);
+    }
+
+    // Removendo campos que não devem ser atualizados diretamente se vierem no data
+    delete updateData.userId;
+
+    return await prisma.expense.update({
+      where: { id },
+      data: updateData
     });
   },
 

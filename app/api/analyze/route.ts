@@ -4,6 +4,7 @@ import { ExpenseRepository } from "@/repositories/expenseRepository";
 import { analyzeExpensesStream } from "@/services/aiParserService";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
+import globalLimiter from "@/lib/rateLimiter";
 
 export async function GET(req: Request) {
   try {
@@ -14,6 +15,18 @@ export async function GET(req: Request) {
     }
 
     const userId = (session.user as any).id as string;
+
+    // Proteção contra Denial of Wallet: limite de 5 análises com IA por minuto por usuário
+    const rateLimitKey = `analyze:get:${userId}`;
+    const limitResult = globalLimiter.isAllowed(rateLimitKey, 5, 60 * 1000);
+    if (!limitResult.allowed) {
+      const waitSeconds = Math.ceil((limitResult.resetTime - Date.now()) / 1000);
+      return NextResponse.json(
+        { error: `Limite de análises com IA excedido. Aguarde ${waitSeconds} segundos antes de tentar novamente.` },
+        { status: 429 }
+      );
+    }
+
     const url = new URL(req.url);
 
     const month = url.searchParams.get("month"); // Legacy support
