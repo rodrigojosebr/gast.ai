@@ -1,17 +1,27 @@
 import './globals.css'
 import AuthProvider from '../components/AuthProvider';
+import { Metadata, Viewport } from 'next';
 
-export const metadata = {
+export const viewport: Viewport = {
+  themeColor: '#000000',
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+};
+
+export const metadata: Metadata = {
   title: 'Gast.ai',
   description: 'Seu assistente de finanças inteligente',
   manifest: '/manifest.json',
-  themeColor: '#000000',
-  viewport: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
     title: 'Gast.ai',
   },
+  icons: {
+    apple: '/icon-192.png',
+  }
 }
 
 export default function RootLayout({
